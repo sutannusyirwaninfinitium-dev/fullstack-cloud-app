@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Full-Stack Cloud Notes</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 640px;
+      margin: 40px auto;
+      padding: 0 16px;
+      background: #f5f7fa;
+      color: #1f2937;
+    }
+    .card {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    button {
+      padding: 10px 16px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Full-Stack Cloud Notes</h1>
+    <p>Aplikasi catatan sederhana untuk latihan CI/CD, AWS, dan Monitoring.</p>
+
+    <form id="note-form">
+      <input id="note-input" type="text" placeholder="Tulis catatan baru..." required />
+      <button type="submit">Tambah</button>
+    </form>
+
+    <ul id="notes-list">Memuat catatan...</ul>
+  </div>
+
+  <script>
+    const listEl = document.getElementById("notes-list");
+    const formEl = document.getElementById("note-form");
+    const inputEl = document.getElementById("note-input");
+
+    async function loadNotes() {
+      listEl.innerHTML = "<li>Memuat catatan...</li>";
+      try {
+        const res = await fetch("/api/notes");
+        const json = await res.json();
+        listEl.innerHTML = "";
+        json.data.forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item.title;
+          listEl.appendChild(li);
+        });
+      } catch (err) {
+        listEl.innerHTML = "<li>Gagal memuat catatan.</li>";
+      }
+    }
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = inputEl.value.trim();
+      if (!title) return;
+
+      await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title })
+      });
+
+      inputEl.value = "";
+      loadNotes();
+    });
+
+    loadNotes();
+  </script>
+</body>
+</html>
