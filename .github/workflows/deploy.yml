@@ -1,0 +1,83 @@
+name: Deploy Fullstack App to ECS
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: ap-southeast-3
+  ECR_REGISTRY: 915290283621.dkr.ecr.ap-southeast-3.amazonaws.com
+  FRONTEND_REPO: fullstack-frontend
+  BACKEND_REPO: fullstack-backend
+  ECS_CLUSTER: fullstack-cluster
+  ECS_SERVICE: fullstack-service
+  ECS_TASK_DEFINITION: fullstack-app-task
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Frontend image
+        env:
+          FRONTEND_TAG: ${{ env.ECR_REGISTRY }}/${{ env.FRONTEND_REPO }}:${{ github.sha }}
+          FRONTEND_LATEST: ${{ env.ECR_REGISTRY }}/${{ env.FRONTEND_REPO }}:latest
+        run: |
+          docker build -t "$FRONTEND_TAG" -t "$FRONTEND_LATEST" ./frontend
+          docker push "$FRONTEND_TAG"
+          docker push "$FRONTEND_LATEST"
+
+      - name: Build and push Backend image
+        env:
+          BACKEND_TAG: ${{ env.ECR_REGISTRY }}/${{ env.BACKEND_REPO }}:${{ github.sha }}
+          BACKEND_LATEST: ${{ env.ECR_REGISTRY }}/${{ env.BACKEND_REPO }}:latest
+        run: |
+          docker build -t "$BACKEND_TAG" -t "$BACKEND_LATEST" ./backend
+          docker push "$BACKEND_TAG"
+          docker push "$BACKEND_LATEST"
+
+      - name: Download current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition ${{ env.ECS_TASK_DEFINITION }} \
+            --query taskDefinition > task-def.json
+
+      - name: Register new task definition with latest images
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-definitions: |
+            [
+              {
+                "name": "frontend",
+                "image": "${{ env.ECR_REGISTRY }}/${{ env.FRONTEND_REPO }}:${{ github.sha }}"
+              },
+              {
+                "name": "backend",
+                "image": "${{ env.ECR_REGISTRY }}/${{ env.BACKEND_REPO }}:${{ github.sha }}"
+              }
+            ]
+
+      - name: Deploy to Amazon ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
