@@ -1,7 +1,10 @@
-name: Deploy Fullstack App to ECS
+name: CI/CD Fullstack App to ECS
 
 on:
   push:
+    branches:
+      - main
+  pull_request:
     branches:
       - main
 
@@ -15,7 +18,31 @@ env:
   ECS_TASK_DEFINITION: fullstack-app-task
 
 jobs:
+  test:
+    name: Automated Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies and run tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
   build-and-deploy:
+    name: Build and Deploy to Amazon ECS
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
