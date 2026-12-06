@@ -34,12 +34,6 @@ app.post("/api/notes", (req, res) => {
     });
   }
 
-// Endpoint sementara untuk simulasi 504 Gateway Timeout di ALB
-app.get("/test-timeout", async (req, res) => {
-  await new Promise((resolve) => setTimeout(resolve, 70000)); // 70 detik (> idle timeout ALB 60s)
-  res.status(200).json({ status: "selesai" });
-});
-
   const newNote = {
     id: notes.length + 1,
     title: title.trim(),
